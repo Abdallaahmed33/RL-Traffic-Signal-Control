@@ -1,0 +1,146 @@
+
+==============================================================================
+[1/5] Multi-agent environment
+==============================================================================
+Network: 2x2 grid of signalised intersections (I1, I2, I3, I4). Every intersection is controlled
+by its own agent. Each agent observes 8 features of its intersection:
+  queue_north_south, queue_east_west, waiting_north_south, waiting_east_west, current_phase, is_yellow, green_elapsed, neighbor_queue_pressure
+and chooses one of three actions: keep, switch (change phase) or extend (+5 s of green).
+Reward: penalty for queues and waiting time, bonus for vehicles that pass.
+Interaction: vehicles leaving one intersection join the queues of its neighbours, and
+the neighbour queue pressure is part of every agent's state and reward.
+Scenario: medium traffic, seed 1000, 120 decisions of 5 s per agent.
+
+==============================================================================
+[2/5] Two RL techniques and the baselines (same traffic, same seed)
+==============================================================================
+Controller    Reward  Wait (s)  Queue  Trip (s)  Completed  Exec (s)  Reward I1 I2 I3 I4 
+------------  ------  --------  -----  --------  ---------  --------  -------------------
+DQN           538.9   9.95      2.19   20.1      0.982      0.019     129  150  137  123 
+Q-Learning    484.3   10.92     2.41   22.0      0.982      0.016     120  115  139  110 
+LongestQueue  572.5   9.27      2.04   18.8      0.982      0.014     162  154  139  117 
+Fixed-15s     252.9   14.82     3.28   29.5      0.964      0.015     50  67  80  57     
+Fixed-30s     -283.6  23.62     5.23   46.5      0.906      0.015     -101  -53  -60  -69
+Random        352.4   12.71     2.83   25.4      0.957      0.014     95  98  83  76     
+
+Average over 10 test seeds (from results/DQN_COMPARISON_RESULTS.md): DQN is the best
+controller at every traffic level, Q-Learning is better than both fixed-time controllers.
+
+==============================================================================
+[3/5] Decisions of two agents (I1 and I2) and their interaction
+==============================================================================
+
+DQN - agent I1 (first decisions)
+t (s)  queue NS  queue EW  phase  green (s)  neighbour  action  applied  reward
+-----  --------  --------  -----  ---------  ---------  ------  -------  ------
+5      0         0         NS     0          0.0        extend  yes      -1.09 
+10     0         2         NS     5          1.0        keep    yes      -0.17 
+15     0         2         NS     10         2.5        switch  yes      2.44  
+20     0         1         EW     2          3.0        switch  no       0.55  
+25     1         0         EW     7          2.5        switch  no       -0.62 
+30     1         0         EW     10         2.0        extend  no       0.47  
+35     1         0         NS     4          3.0        extend  yes      0.41  
+40     0         1         NS     9          2.0        extend  yes      -1.70 
+45     0         3         NS     14         2.5        switch  yes      1.91  
+50     0         2         EW     2          2.5        extend  yes      6.11  
+
+DQN - agent I2 (first decisions)
+t (s)  queue NS  queue EW  phase  green (s)  neighbour  action  applied  reward
+-----  --------  --------  -----  ---------  ---------  ------  -------  ------
+5      0         0         NS     0          0.0        extend  yes      -0.57 
+10     1         0         NS     5          1.5        extend  yes      0.94  
+15     0         0         NS     10         2.0        extend  yes      -0.58 
+20     0         1         NS     15         1.5        switch  yes      0.43  
+25     1         0         EW     2          1.5        extend  yes      -0.62 
+30     1         0         EW     7          2.5        extend  yes      -1.12 
+35     1         1         EW     12         2.5        extend  yes      2.39  
+40     1         0         EW     17         1.5        switch  yes      2.02  
+45     0         2         NS     2          2.0        extend  yes      -1.70 
+50     0         3         NS     7          1.0        keep    yes      -1.68 
+
+Q-Learning - agent I1 (first decisions)
+t (s)  queue NS  queue EW  phase  green (s)  neighbour  action  applied  reward
+-----  --------  --------  -----  ---------  ---------  ------  -------  ------
+5      0         0         NS     0          0.0        switch  no       -1.09 
+10     0         2         NS     5          1.0        extend  yes      -0.17 
+15     0         2         NS     10         2.5        switch  yes      1.95  
+20     1         1         EW     2          2.5        keep    yes      0.50  
+25     1         0         EW     7          2.5        keep    yes      -0.62 
+30     1         0         EW     10         2.0        keep    no       0.52  
+35     1         0         NS     4          2.5        switch  no       0.41  
+40     0         1         NS     9          2.0        switch  no       -1.70 
+45     0         3         EW     1          3.0        extend  yes      8.07  
+50     2         0         EW     6          2.0        keep    yes      -1.66 
+
+Q-Learning - agent I2 (first decisions)
+t (s)  queue NS  queue EW  phase  green (s)  neighbour  action  applied  reward
+-----  --------  --------  -----  ---------  ---------  ------  -------  ------
+5      0         0         NS     0          0.0        switch  no       -0.57 
+10     1         0         NS     5          1.5        switch  no       0.94  
+15     0         0         NS     10         2.0        keep    no       0.93  
+20     0         0         EW     2          2.0        switch  no       -0.59 
+25     1         0         EW     7          1.5        switch  no       -0.62 
+30     1         0         EW     10         2.5        switch  no       2.51  
+35     0         1         NS     4          2.5        switch  no       -0.61 
+40     0         1         NS     9          1.5        switch  no       -1.71 
+45     0         3         EW     1          2.0        extend  yes      4.59  
+50     0         1         EW     6          1.0        switch  no       0.98  
+
+The 'neighbour' column is the queue pressure coming from the neighbouring intersections:
+it is part of each agent's state, so the agents react to each other through the traffic.
+
+==============================================================================
+[4/5] Explaining real decisions (SHAP + counterfactual explanations)
+==============================================================================
+
+DQN - agent I1, t = 545 s
+State: queue NS = 0, queue EW = 6, wait NS = 0, wait EW = 9.33333, phase = 0, yellow = 0, green elapsed = 14, neighbour pressure = 3
+Decision: 'switch' (Q = 1.448); best alternative 'keep' (Q = 1.049) - clear.
+  - queue EW = 6 pushes towards 'switch' (+0.174)
+  - queue NS = 0 pushes towards 'switch' (+0.121)
+  - phase = 0 pushes towards 'switch' (+0.085)
+  Counterfactual: If green elapsed were 9 instead of 14, the agent would choose 'keep' instead of 'switch'.
+
+DQN - agent I2, t = 225 s
+State: queue NS = 6, queue EW = 1, wait NS = 8.66667, wait EW = 7, phase = 0, yellow = 0, green elapsed = 7, neighbour pressure = 3
+Decision: 'extend' (Q = 1.736); best alternative 'keep' (Q = 1.439) - clear.
+  - queue NS = 6 pushes towards 'extend' (+0.160)
+  - phase = 0 pushes towards 'extend' (+0.107)
+  - wait NS = 8.66667 pushes against 'extend' (-0.016)
+  Counterfactual: If green elapsed were 2 instead of 7, the agent would choose 'keep' instead of 'extend'.
+
+Q-Learning - agent I1, t = 575 s
+State: queue NS = 7, queue EW = 0, wait NS = 6.42857, wait EW = 0, phase = 1, yellow = 0, green elapsed = 12, neighbour pressure = 3.5
+Decision: 'switch' (Q = 0.760); best alternative 'extend' (Q = -2.262) - clear.
+  - queue NS = 7 pushes towards 'switch' (+1.034)
+  - phase = 1 pushes towards 'switch' (+0.822)
+  - green elapsed = 12 pushes towards 'switch' (+0.433)
+  Counterfactual: If green elapsed were 9 instead of 12, the agent would choose 'keep' instead of 'switch'.
+
+Q-Learning - agent I2, t = 555 s
+State: queue NS = 3, queue EW = 2, wait NS = 8, wait EW = 7, phase = 0, yellow = 0, green elapsed = 12, neighbour pressure = 3.5
+Decision: 'extend' (Q = 3.544); best alternative 'keep' (Q = 1.814) - clear.
+  - green elapsed = 12 pushes towards 'extend' (+0.709)
+  - queue NS = 3 pushes towards 'extend' (+0.515)
+  - phase = 0 pushes towards 'extend' (+0.332)
+  Counterfactual: If queue NS were 1 instead of 3, the agent would choose 'switch' instead of 'extend'.
+
+SHAP figures saved in results/demo/: explanation_dqn_I1_switch.png, explanation_dqn_I2_extend.png, explanation_qlearning_I1_switch.png, explanation_qlearning_I2_extend.png
+
+==============================================================================
+[5/5] Do the explanations deserve trust?
+==============================================================================
+Check                                                 DQN      Q-Learning
+----------------------------------------------------  -------  ----------
+SHAP sums to the prediction (max error)               4.8e-07  8.9e-16   
+Decisions changed by removing the top-1 SHAP feature  31%      48%       
+... by removing a random feature                      17%      17%       
+Counterfactual found for the decision                 100%     100%      
+Features changed by a counterfactual (mean)           1.00     1.00      
+Rule tree reproduces the agent (fidelity)             86%      86%       
+Waiting-time features: share of SHAP                  13.9%    0.0%      
+
+The Q-Learning agents do not use the waiting-time features (reduced state), and SHAP
+correctly gives them exactly 0%: a built-in check that the explanations are faithful.
+
+Demo finished. The text of this demo is saved in results/demo/demo_output.txt

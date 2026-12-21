@@ -1,0 +1,8 @@
+# The environment, baselines and tests use the Python standard library only.
+# Packages for Q-Learning, DQN, evaluation plots, statistics and XAI.
+# PyTorch is NOT required: the DQN is implemented with NumPy.
+# (use Python 3.11 or 3.12 in a virtual environment)
+numpy
+matplotlib
+scipy
+shap

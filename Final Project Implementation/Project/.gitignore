@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+# results/logs/ and results/figures/ contain the experiment outputs and caches.
+# They are ignored by git, but deliver them in the Google Drive folder.
+results/logs/
+results/figures/
+# Trained models (results/models/) are intentionally NOT ignored so teammates can share them.
