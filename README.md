@@ -1,38 +1,92 @@
 # Adaptive Traffic Signal Control with Multi-Agent RL
 
-A Python simulation and desktop demo for adaptive control of four connected traffic intersections. Each intersection has its own agent; the project compares tabular Q-Learning and a NumPy DQN with fixed-time and rule-based baselines, and explains decisions with SHAP and counterfactuals.
+A Python simulation and interactive desktop demo for adaptive traffic lights. Four agents control a connected 2×2 intersection network, using local traffic observations and neighboring queue pressure to choose signal actions.
 
-## Highlights
+The project compares tabular Q-Learning and a NumPy implementation of DQN, evaluates them against conventional baselines, and explains agent decisions with SHAP and counterfactuals.
 
-- 2×2 network with low, medium, and high synthetic traffic.
-- Four local signal agents; actions are keep, switch, and extend green.
-- Q-Learning and DQN, plus fixed-time, random, and longest-queue baselines.
-- Explainable decisions with SHAP and counterfactual examples.
-- Tkinter GUI in `Bonus/` for live simulation.
-- On 10 unseen test seeds, DQN reduced average waiting time versus Fixed-15s by 47% (low), 36% (medium), and 47% (high) in this simulator.
+## At a glance
 
-## Run the console demo
+| | |
+|---|---|
+| **Network** | Four connected intersections (2×2) |
+| **Agents** | One signal-control agent per intersection |
+| **RL methods** | Q-Learning and shared-network DQN |
+| **Baselines** | Fixed-time, random, and longest-queue |
+| **Explainability** | SHAP and counterfactual explanations |
+| **Interface** | Python console demo and Tkinter GUI |
 
-Use Python 3.11 or 3.12. From `Final Project Implementation/Project`:
+## How it works
+
+```mermaid
+flowchart LR
+    Traffic["Synthetic traffic"] --> Env["2×2 traffic simulator"]
+    Env --> Obs["Local state + neighbor pressure"]
+    Obs --> Agents["Four intersection agents"]
+    Agents --> Actions["Keep · Switch · Extend"]
+    Actions --> Env
+    Env --> Metrics["Reward · wait · queues · trip time"]
+    Agents --> XAI["SHAP + counterfactuals"]
+```
+
+Each agent observes queue lengths and waiting times in both directions, the current signal phase, green-time elapsed, yellow status, and neighboring queue pressure. Every five simulated seconds it chooses to keep, switch, or extend the green phase. A reward penalizes congestion and waiting while rewarding vehicle movement.
+
+### Learning methods
+
+- **Q-Learning:** each intersection has a table of action values over discretized states.
+- **DQN:** a NumPy neural network estimates action values from scaled traffic features. The four agents share the network and replay buffer.
+- **Masked DQN:** a DQN variant that masks invalid actions, available in the GUI and saved model set.
+
+## Evaluation snapshot
+
+Average waiting time per vehicle on 10 unseen test seeds. Lower is better.
+
+| Traffic | DQN | Q-Learning | Fixed 15 s | DQN reduction vs. Fixed 15 s |
+|---|---:|---:|---:|---:|
+| Low | 7.06 s | 9.62 s | 13.25 s | 47% |
+| Medium | 9.48 s | 11.27 s | 14.89 s | 36% |
+| High | 17.01 s | 18.30 s | 32.03 s | 47% |
+
+These results are from the project’s simplified simulator with synthetic traffic; they are not predictions for real roads. Full tables and additional Phase 3 experiments are in [`PHASE3_RESULTS.md`](Final%20Project%20Implementation/Project/results/PHASE3_RESULTS.md) and [`DQN_COMPARISON_RESULTS.md`](Final%20Project%20Implementation/Project/results/DQN_COMPARISON_RESULTS.md).
+
+## Run it
+
+Use Python 3.11 or 3.12. From the repository root, create the project environment and install its dependencies:
 
 ```powershell
+cd "Final Project Implementation/Project"
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+```
+
+### Console demo
+
+```powershell
 python demo.py --level medium --seed 1000
 ```
 
-The demo uses the trained models in `results/models/` and writes example output under `results/demo/`.
+The demo loads trained models from `results/models/`, shows the environment and controller comparison, then explains real decisions with SHAP and counterfactuals.
 
-## Run the GUI
+### Graphical interface
 
-After setting up the same virtual environment, double-click `Bonus/run_gui.bat`. You can select DQN, Masked DQN, Q-Learning, or a baseline and view the signal phases, queues, and episode metrics.
+After creating the environment above, run `Bonus/run_gui.bat` from the repository root. The GUI lets you choose DQN, Masked DQN, Q-Learning, or a baseline; change traffic level and seed; and watch the four queues and signals update during an episode.
 
-## Repository layout
+## Project structure
 
-- `Final Project Implementation/Project/`: simulator, agents, training, evaluation, XAI, trained models, and console demo.
-- `Bonus/`: optional GUI and launch instructions.
+```text
+├── Bonus/                                  # Tkinter GUI
+├── Final Project Implementation/Project/
+│   ├── agents/                             # RL agents and baselines
+│   ├── environment/                        # Traffic network and simulator
+│   ├── evaluation/                         # Metrics and convergence analysis
+│   ├── training/                           # Q-Learning and DQN trainers
+│   ├── xai/                                # SHAP and counterfactual tools
+│   ├── results/models/                     # Trained models used by demos
+│   ├── results/*_RESULTS.md                # Experiment summaries
+│   └── demo.py                             # Reproducible console walkthrough
+└── README.md
+```
 
-## Scope
+## Scope and limitations
 
-The simulator uses synthetic traffic and a simplified 2×2 road network. Results describe this simulator and are not real-world traffic forecasts.
+The environment models a small 2×2 network with synthetic vehicle arrivals. It does not model real road geometry, turning movements, or real-world traffic data. Evaluation measures performance and explanation quality within this simulator.
